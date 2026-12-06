@@ -7,9 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview",
-    "migrate:products": "node --env-file=.env.local scripts/migrate-products.mjs",
-    "migrate:site-content": "node --env-file=.env.local scripts/migrate-site-content.mjs"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.9",

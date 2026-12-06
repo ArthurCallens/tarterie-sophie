@@ -1,5 +1,7 @@
 import { supabase } from "./client";
 import { compressImage } from "../compressImage";
+import type { BotProof } from "../useBotGuard";
+import { invokePublicFunction } from "./publicFunction";
 import type { Order, OrderDeclineFields, OrderEditableFields, OrderInput, OrderStatus } from "./types";
 
 const ORDER_SELECT = "*";
@@ -40,10 +42,13 @@ export function orderPhotos(order: PhotoFields): string[] {
   return [...legacyOrderPhotos(order), ...itemPhotos(order)];
 }
 
-/** Storefront: submit a new order (pending, unauthenticated). */
-export async function submitOrder(input: OrderInput): Promise<void> {
-  const { error } = await supabase.from("orders").insert(input);
-  if (error) throw error;
+/**
+ * Storefront: submit a new order. Goes through the `submit-order` Edge
+ * Function (spam check, validation, status forced to 'pending') — the public
+ * can no longer write to `orders` directly (migration 0019).
+ */
+export async function submitOrder(input: OrderInput, proof: BotProof): Promise<void> {
+  await invokePublicFunction("submit-order", { ...input, ...proof });
 }
 
 /** Storefront: uploads a customer's reference photo, unauthenticated, returns its public URL. */
@@ -53,6 +58,10 @@ export async function uploadOrderReferencePhoto(file: File): Promise<string> {
   const { error } = await supabase.storage.from("order-references").upload(path, compressed, {
     cacheControl: "3600",
     upsert: false,
+    // The bucket only accepts image/* (0018). A photo the browser can't
+    // identify (e.g. HEIC on Windows) has an empty type — it is still an
+    // image, the input only accepts images.
+    contentType: compressed.type || "image/jpeg",
   });
   if (error) throw error;
 

@@ -16,8 +16,15 @@
 // capped here, so the worst a bad actor gets is a capped-size note into
 // Sophie's own inbox.
 //
+// Bots are filtered out first by the shared check in ../_shared/botCheck.ts
+// (honeypot + fill time + optional Cloudflare Turnstile) — before that existed,
+// spam bots filled this form with random letters and ads straight into
+// Sophie's inbox.
+//
 // Deploy with: supabase functions deploy send-contact-message
 // (Reuses the TRIGGER_SECRET_KEY secret already set for invoice-webhook.)
+
+import { CAPTCHA_FAILED_MESSAGE, checkBot } from "../_shared/botCheck.ts";
 
 const TRIGGER_TASK_URL = "https://api.trigger.dev/api/v1/tasks/send-contact-message/trigger";
 
@@ -56,12 +63,19 @@ Deno.serve(async (req: Request) => {
   } catch {
     return json({ error: "Ongeldige aanvraag." }, 400);
   }
+  const fields = (payload ?? {}) as Record<string, unknown>;
+
+  const verdict = await checkBot(fields, req);
+  // Pretend it worked: a bot that sees success has no reason to try harder.
+  if (verdict === "bot") return json({ ok: true });
+  if (verdict === "captcha_failed") return json({ error: CAPTCHA_FAILED_MESSAGE }, 400);
+
   const {
     name: rawName,
     email: rawEmail,
     message: rawMessage,
     workshopName: rawWorkshopName,
-  } = (payload ?? {}) as Record<string, unknown>;
+  } = fields;
 
   const name = clean(rawName, MAX_NAME);
   const email = clean(rawEmail, MAX_EMAIL);

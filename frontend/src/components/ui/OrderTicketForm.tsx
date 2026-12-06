@@ -6,6 +6,8 @@ import { formatPriceEUR } from "../../lib/supabase/format";
 import { Button } from "./Button";
 import { SuccessBurst } from "../motion/SuccessBurst";
 import { submitOrder, uploadOrderReferencePhoto } from "../../lib/supabase/orders";
+import { visitorErrorMessage } from "../../lib/supabase/publicFunction";
+import { CAPTCHA_PENDING_MESSAGE, useBotGuard } from "../../lib/useBotGuard";
 
 type OrderTicketFormProps = {
   products: Product[];
@@ -113,6 +115,7 @@ export function OrderTicketForm({ products, customCake }: OrderTicketFormProps) 
   const [selections, setSelections] = useState<Record<string, Selection>>({});
   const [customCakes, setCustomCakes] = useState<CustomCakeEntry[]>([]);
   const [pickupDate, setPickupDate] = useState("");
+  const botGuard = useBotGuard();
 
   function toggleAllergen(id: string) {
     setAllergenChoices((prev) => (prev.includes(id) ? prev.filter((a) => a !== id) : [...prev, id]));
@@ -198,6 +201,10 @@ export function OrderTicketForm({ products, customCake }: OrderTicketFormProps) 
       setSubmitError("Kies een vulling voor elke gepersonaliseerde taart.");
       return;
     }
+    if (botGuard.waitingForCaptcha) {
+      setSubmitError(CAPTCHA_PENDING_MESSAGE);
+      return;
+    }
     setIsSubmitting(true);
     setSubmitError(null);
 
@@ -235,11 +242,12 @@ export function OrderTicketForm({ products, customCake }: OrderTicketFormProps) 
         reference_photo_urls: [],
         items: submittedItems,
         price: total,
-      });
+      }, botGuard.proof(form));
       setSubmitted(true);
     } catch (error) {
       console.error("Kon bestelling niet versturen:", error);
-      setSubmitError("Er ging iets mis bij het versturen. Probeer het opnieuw.");
+      setSubmitError(visitorErrorMessage(error, "Er ging iets mis bij het versturen. Probeer het opnieuw."));
+      botGuard.reset();
     } finally {
       setIsSubmitting(false);
     }
@@ -583,6 +591,7 @@ export function OrderTicketForm({ products, customCake }: OrderTicketFormProps) 
         en we spreken een afhaalmoment af.
       </p>
 
+      {botGuard.fields}
       {submitError && <p className="mt-4 text-sm text-cherry">{submitError}</p>}
 
       <div className="mt-6">

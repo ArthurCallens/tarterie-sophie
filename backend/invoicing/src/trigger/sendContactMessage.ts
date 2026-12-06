@@ -12,6 +12,28 @@ type SendContactMessagePayload = {
 };
 
 /**
+ * Een link in het bericht, of een "woord" als LFgUNsLqqYrhPjzyo (lange
+ * letterbrij met hoofdletters middenin — wat spambots als naam en bericht
+ * invullen). Echte namen als "McDonald" of "DeVos" hebben er hooguit één of
+ * twee, dus pas vanaf drie telt het — en alleen als het woord ook kleine letters
+ * bevat, zodat een woord volledig in hoofdletters niet meetelt.
+ *
+ * Bewust alleen een label, nooit weggooien: een echte vraag die toevallig een
+ * link bevat moet gewoon aankomen. De echte spamfilter zit vóór deze taak, in
+ * de Edge Function (honeypot + invultijd + Turnstile).
+ */
+function looksLikeSpam(name: string, message: string | undefined): boolean {
+  if (message && /https?:\/\/|www\./i.test(message)) return true;
+  const words = `${name} ${message ?? ""}`.split(/\s+/);
+  return words.some(
+    (word) =>
+      /^[A-Za-z]{8,}$/.test(word) &&
+      word !== word.toUpperCase() && // "FANTASTISCH" in hoofdletters is gewoon enthousiasme
+      (word.slice(1).match(/[A-Z]/g)?.length ?? 0) >= 3,
+  );
+}
+
+/**
  * Mails Sophie wat een bezoeker op de site heeft ingevuld — ofwel het
  * "Stuur een berichtje"-formulier op /contact, ofwel een inschrijving op een
  * workshop. Getriggerd door de `send-contact-message` Edge Function, die de
@@ -36,7 +58,12 @@ export const sendContactMessage = task({
       ? `${name} heeft zich via de site ingeschreven voor de workshop "${workshopName}".`
       : `Er is een nieuw bericht binnengekomen via het contactformulier op de site van ${BUSINESS.name}.`;
 
+    const suspicious = looksLikeSpam(name, message);
+
     const body = [
+      ...(suspicious
+        ? ["⚠ Dit bericht lijkt op spam (een link of willekeurige letters). Gewoon negeren als het dat is.", ""]
+        : []),
       intro,
       "",
       `Naam: ${name}`,
@@ -50,13 +77,13 @@ export const sendContactMessage = task({
 
     await sendOutlookWithAttachment({
       to: BUSINESS.adminNotificationEmail,
-      subject: workshopName
+      subject: (suspicious ? "[mogelijk spam] " : "") + (workshopName
         ? `Inschrijving workshop "${workshopName}" — ${name}`
-        : `Nieuw bericht via de site — ${name}`,
+        : `Nieuw bericht via de site — ${name}`),
       body,
     });
 
-    logger.log("Contact message forwarded", { email, workshopName: workshopName ?? null });
+    logger.log("Contact message forwarded", { email, workshopName: workshopName ?? null, suspicious });
     return { sent: true as const };
   },
 });

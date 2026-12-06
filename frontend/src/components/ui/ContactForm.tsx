@@ -3,15 +3,22 @@ import { motion } from "framer-motion";
 import { Button } from "./Button";
 import { SuccessBurst } from "../motion/SuccessBurst";
 import { sendContactMessage } from "../../lib/supabase/contact";
+import { visitorErrorMessage } from "../../lib/supabase/publicFunction";
+import { CAPTCHA_PENDING_MESSAGE, useBotGuard } from "../../lib/useBotGuard";
 
 export function ContactForm() {
   const [sent, setSent] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const botGuard = useBotGuard();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (isSending) return;
+    if (botGuard.waitingForCaptcha) {
+      setSendError(CAPTCHA_PENDING_MESSAGE);
+      return;
+    }
     const form = new FormData(event.currentTarget);
     setIsSending(true);
     setSendError(null);
@@ -20,11 +27,14 @@ export function ContactForm() {
         name: String(form.get("name") || ""),
         email: String(form.get("email") || ""),
         message: String(form.get("message") || ""),
-      });
+      }, botGuard.proof(form));
       setSent(true);
     } catch (error) {
       console.error("Kon bericht niet versturen:", error);
-      setSendError("Er ging iets mis bij het versturen. Probeer het opnieuw, of mail rechtstreeks naar Sophie.");
+      setSendError(
+        visitorErrorMessage(error, "Er ging iets mis bij het versturen. Probeer het opnieuw, of mail rechtstreeks naar Sophie."),
+      );
+      botGuard.reset();
     } finally {
       setIsSending(false);
     }
@@ -95,6 +105,7 @@ export function ContactForm() {
           />
         </label>
       </div>
+      {botGuard.fields}
       {sendError && <p className="mt-4 text-sm text-cherry">{sendError}</p>}
       <div className="mt-6">
         <Button type="submit" className={isSending ? "pointer-events-none opacity-60" : undefined}>

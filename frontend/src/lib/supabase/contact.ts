@@ -1,4 +1,5 @@
-import { supabase } from "./client";
+import type { BotProof } from "../useBotGuard";
+import { invokePublicFunction } from "./publicFunction";
 
 export type ContactMessageInput = {
   name: string;
@@ -15,8 +16,6 @@ export type ContactMessageInput = {
  * trigger.dev → Outlook. Gooit een fout als het versturen mislukt, zodat geen
  * van beide formulieren "verstuurd!" toont voor iets dat nooit is aangekomen.
  */
-export async function sendContactMessage(input: ContactMessageInput): Promise<void> {
-  const { data, error } = await supabase.functions.invoke("send-contact-message", { body: input });
-  if (error) throw error;
-  if (data?.error) throw new Error(data.error);
+export async function sendContactMessage(input: ContactMessageInput, proof: BotProof): Promise<void> {
+  await invokePublicFunction("send-contact-message", { ...input, ...proof });
 }
