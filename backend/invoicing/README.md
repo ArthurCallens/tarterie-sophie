@@ -28,12 +28,12 @@ Live and verified end-to-end (trigger.dev project `proj_bpviemutpfjolozquhby`, "
 
 ## CLI version — important
 
-This project uses `@trigger.dev/sdk` **v4** (pinned exactly, no caret, in `package.json` — trigger.dev's deploy check compares the literal semver range string against the CLI version and rejects ranges). Always run the CLI as `npx trigger.dev@latest` from inside this `invoicing/` folder; it will match the pinned SDK version automatically. (Earlier in this project's history it briefly ran on SDK v3.3.17 — that's no longer the case; v3 CLI deploys are fully retired server-side.)
+This project uses `@trigger.dev/sdk` **v4** (pinned exactly, no caret, in `package.json` — trigger.dev's deploy check compares the literal semver range string against the CLI version and rejects ranges). Run the CLI at the **same version as the pinned SDK** (`npm run dev` / `npm run deploy` do this) — `npx trigger.dev@latest` refuses to deploy as soon as a newer CLI is released than the SDK in `package.json`. To upgrade, bump `@trigger.dev/sdk` and `@trigger.dev/build` together, `npm install`, then bump the version in the two scripts too. (Earlier in this project's history it briefly ran on SDK v3.3.17 — that's no longer the case; v3 CLI deploys are fully retired server-side.)
 
 ## Setup reference (already done once, kept here for redeploys)
 
 1. **Business details** — `src/config/business.ts` (name, address, IBAN, BIC, contact info, VAT-exemption notice). Redeploy after any edit here — trigger.dev bundles the code at deploy time, it does **not** pick up local file changes automatically.
-2. **Supabase migrations** — apply any new `../supabase/migrations/*.sql` file via the Supabase SQL editor or `supabase db push` (see the CLI commands used throughout this project's history for the exact linking steps if starting fresh).
+2. **Supabase migrations** — apply any new `../supabase/migrations/*.sql` file via the Supabase SQL editor or `npx supabase db push --remote` (see the CLI commands used throughout this project's history for the exact linking steps if starting fresh).
 3. **Edge Function bridge** — `../supabase/functions/invoice-webhook`, deployed via `supabase functions deploy invoice-webhook`, with its `TRIGGER_SECRET_KEY` secret set via `supabase secrets set`.
 4. **Webhook trigger** — the `orders_accepted_invoice_webhook` Postgres trigger (in `0004_invoices.sql`) points at the Edge Function URL with the project's anon key in its Authorization header (not sensitive — same key already shipped in the frontend bundle).
 5. **Composio Outlook connection** — done once via `composio.authConfigs.create("outlook")` + `composio.connectedAccounts.link(userId, authConfigId)`, then visiting the returned redirect URL to authorize. The `userId` used was `"tarterie-sophie"` (hardcoded in `src/lib/composio.ts` — this is a solo-business project with one connected account).
@@ -42,8 +42,8 @@ This project uses `@trigger.dev/sdk` **v4** (pinned exactly, no caret, in `packa
    ```bash
    cd invoicing
    npm install
-   npx trigger.dev@latest login
-   npx trigger.dev@latest deploy
+   npx trigger.dev@4.5.8 login
+   npm run deploy
    ```
 8. **Test** — accept a real (or throwaway) order from `/admin/orders`, watch the run in the trigger.dev dashboard, confirm an `invoices` row appears with a `payment_reference` in `+++abc/defg/hijkl+++` format, a PDF lands in the `invoices` Storage bucket, the email arrives, and the "Al betaald" checkbox on the order's card in `/admin/orders` persists when toggled.
 

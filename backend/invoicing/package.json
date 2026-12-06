@@ -4,8 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "npx trigger.dev@latest dev",
-    "deploy": "npx trigger.dev@latest deploy"
+    "dev": "npx trigger.dev@4.5.8 dev",
+    "deploy": "npx trigger.dev@4.5.8 deploy"
   },
   "dependencies": {
     "@composio/core": "^0.14.0",

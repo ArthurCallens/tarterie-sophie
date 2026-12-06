@@ -28,8 +28,8 @@ talks to Supabase and trigger.dev directly, on its own deploy path.
 | Folder | Deploys to | How |
 | --- | --- | --- |
 | `frontend/` | Your web host | `cd frontend && npm install && npm run build`, then upload/serve `frontend/dist/` |
-| `backend/supabase/` | Supabase | `supabase db push` (migrations), `supabase functions deploy <name>` (Edge Functions) — run from inside `backend/supabase/` |
-| `backend/invoicing/` | trigger.dev | `cd backend/invoicing && npm install && npx trigger.dev@latest deploy` |
+| `backend/supabase/` | Supabase | `npx supabase db push --remote` (migrations — without `--remote` current CLIs target a local Docker database), `npx supabase functions deploy <name>` (Edge Functions) — run from inside `backend/supabase/` |
+| `backend/invoicing/` | trigger.dev | `cd backend/invoicing && npm install && npm run deploy` (uses the CLI version matching the pinned SDK) |
 | `backend/scripts/` | Nowhere — local only | `cd backend/scripts && npm install && npm run migrate:products` |
 
 ## Env files
